@@ -1,0 +1,2506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InertiaLab — Parallel-Axis Theorem & Product of Inertia</title>
+  <style>
+    /* =========================================
+       DESIGN TOKENS & THEME VARIABLES
+       ========================================= */
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-header: rgba(255, 255, 255, 0.92);
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-light: #64748b;
+
+      --primary: #4f46e5;       /* Indigo: centroidal / x-axis */
+      --primary-hover: #4338ca;
+      --primary-soft: #eef2ff;
+      --primary-border: #c7d2fe;
+
+      --secondary: #0d9488;     /* Teal: transfer / y-axis / +quadrant */
+      --secondary-soft: #f0fdfa;
+      --secondary-border: #99f6e4;
+
+      --danger: #e11d48;        /* Coral: negative quadrant / errors */
+      --danger-soft: #fff1f2;
+      --danger-border: #fecdd3;
+
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --success-border: #a7f3d0;
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.14);
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --font-math: "Cambria Math", "Times New Roman", Georgia, serif;
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #0b1120;
+      --bg-surface: #131c31;
+      --bg-subtle: #1a2640;
+      --bg-header: rgba(19, 28, 49, 0.92);
+      --border: #253453;
+      --border-strong: #33466e;
+      --text-main: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-light: #94a3b8;
+
+      --primary: #818cf8;
+      --primary-hover: #6366f1;
+      --primary-soft: rgba(99, 102, 241, 0.16);
+      --primary-border: rgba(129, 140, 248, 0.4);
+
+      --secondary: #2dd4bf;
+      --secondary-soft: rgba(45, 212, 191, 0.14);
+      --secondary-border: rgba(45, 212, 191, 0.35);
+
+      --danger: #fb7185;
+      --danger-soft: rgba(251, 113, 133, 0.14);
+      --danger-border: rgba(251, 113, 133, 0.35);
+
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --amber-border: rgba(251, 191, 36, 0.35);
+
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.14);
+      --success-border: rgba(52, 211, 153, 0.35);
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 16px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    /* =========================================
+       RESET & BASE
+       ========================================= */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Subtle engineering notebook grid background */
+    body {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    button, input, select { font-family: inherit; }
+
+    /* =========================================
+       STICKY HEADER & NAVIGATION
+       ========================================= */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg-header);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-main);
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-family: var(--font-math);
+      font-size: 1.2rem;
+      font-style: italic;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+    }
+
+    .brand-sub {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-light);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-top: -2px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-subtle);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+    }
+
+    .nav-tab:hover {
+      color: var(--text-main);
+      background: rgba(148, 163, 184, 0.12);
+    }
+
+    .nav-tab.active {
+      background: var(--bg-surface);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* =========================================
+       BUTTONS & CONTROLS
+       ========================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .btn:hover {
+      background: var(--bg-subtle);
+      transform: translateY(-1px);
+    }
+
+    .btn:active { transform: translateY(0); }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: var(--secondary);
+      color: #fff;
+      border-color: var(--secondary);
+    }
+
+    .btn-secondary:hover {
+      filter: brightness(0.92);
+      color: #fff;
+    }
+
+    .btn-sm { padding: 6px 11px; font-size: 0.8rem; }
+
+    /* =========================================
+       MAIN CONTAINER & TABS
+       ========================================= */
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 22px 18px 48px;
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.22s ease;
+    }
+
+    .tab-panel.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =========================================
+       CARDS & TYPOGRAPHY
+       ========================================= */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-primary { background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); }
+    .badge-secondary { background: var(--secondary-soft); color: var(--secondary); border: 1px solid var(--secondary-border); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .badge-success { background: var(--success-soft); color: var(--success); border: 1px solid var(--success-border); }
+
+    .math {
+      font-family: var(--font-math);
+      font-size: 1.08em;
+      letter-spacing: 0.01em;
+    }
+
+    .formula-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      line-height: 1.65;
+      overflow-x: auto;
+    }
+
+    .formula-box.teal { border-left-color: var(--secondary); }
+    .formula-box.coral { border-left-color: var(--danger); }
+
+    /* =========================================
+       GRID LAYOUTS
+       ========================================= */
+    .hero {
+      background: linear-gradient(135deg, var(--primary-soft), var(--secondary-soft));
+      border: 1px solid var(--primary-border);
+      border-radius: var(--radius-lg);
+      padding: 26px 28px;
+      margin-bottom: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+    }
+
+    .hero p {
+      margin: 0;
+      color: var(--text-muted);
+      max-width: 680px;
+      font-size: 0.98rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    .lab-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.95fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .lab-layout { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .hero { padding: 20px; }
+      .hero h1 { font-size: 1.45rem; }
+    }
+
+    /* =========================================
+       CANVAS WRAPPER
+       ========================================= */
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 440px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    .canvas-container canvas:active { cursor: grabbing; }
+
+    .canvas-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: var(--bg-header);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+
+    /* =========================================
+       SHAPE SELECTOR & SLIDERS
+       ========================================= */
+    .pill-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .pill-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn:hover { color: var(--text-main); border-color: var(--primary); }
+
+    .pill-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .pill-btn.teal.active {
+      background: var(--secondary);
+      border-color: var(--secondary);
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px 16px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 560px) {
+      .control-grid { grid-template-columns: 1fr; }
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .slider-group .val {
+      font-family: var(--font-mono);
+      color: var(--text-main);
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    input[type="range"].teal { accent-color: var(--secondary); }
+    input[type="range"].coral { accent-color: var(--danger); }
+
+    /* =========================================
+       METRICS & BAR CHART
+       ========================================= */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .metric-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .metric-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-light);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-top: 2px;
+    }
+
+    .metric-card.highlight-primary {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+    }
+
+    .metric-card.highlight-primary .metric-value { color: var(--primary); }
+
+    .metric-card.highlight-teal {
+      background: var(--secondary-soft);
+      border-color: var(--secondary-border);
+    }
+
+    .metric-card.highlight-teal .metric-value { color: var(--secondary); }
+
+    .metric-card.highlight-danger {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+    }
+
+    .metric-card.highlight-danger .metric-value { color: var(--danger); }
+
+    .stacked-bar-wrap {
+      margin: 12px 0;
+    }
+
+    .stacked-bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--text-muted);
+    }
+
+    .stacked-bar {
+      width: 100%;
+      height: 22px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .bar-seg-centroid {
+      background: var(--primary);
+      height: 100%;
+      transition: width 0.15s ease;
+    }
+
+    .bar-seg-transfer {
+      background: var(--secondary);
+      height: 100%;
+      transition: width 0.15s ease;
+    }
+
+    .legend-row {
+      display: flex;
+      gap: 14px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    /* =========================================
+       FORMULA REFERENCE TABLE
+       ========================================= */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: var(--bg-subtle);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-light);
+      font-weight: 700;
+    }
+
+    /* =========================================
+       ASSIGNMENTS TAB
+       ========================================= */
+    .student-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .student-inputs {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .text-input {
+      padding: 8px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 0.88rem;
+      min-width: 180px;
+    }
+
+    .text-input:focus {
+      outline: 2px solid var(--primary-border);
+      border-color: var(--primary);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      transition: width 0.3s ease;
+    }
+
+    .problem-card {
+      margin-bottom: 18px;
+      border-left: 4px solid var(--border-strong);
+    }
+
+    .problem-card.status-correct { border-left-color: var(--success); }
+    .problem-card.status-wrong { border-left-color: var(--danger); }
+
+    .problem-grid {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 760px) {
+      .problem-grid { grid-template-columns: 1fr; }
+    }
+
+    .problem-svg-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mcq-options {
+      display: grid;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .mcq-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .mcq-label:hover { border-color: var(--primary); }
+
+    .feedback-box {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .feedback-box.correct {
+      background: var(--success-soft);
+      border: 1px solid var(--success-border);
+      color: var(--success);
+    }
+
+    .feedback-box.wrong {
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+    }
+
+    .hint-box, .solution-box {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      line-height: 1.6;
+    }
+
+    .hint-box {
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      color: var(--text-main);
+    }
+
+    .solution-box {
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+    }
+
+    /* =========================================
+       MODAL
+       ========================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 18px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-content {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 640px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 24px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--text-main);
+      color: var(--bg-surface);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      z-index: 300;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .svg-label { fill: var(--text-muted); }
+
+    @media print {
+      .topbar, .no-print, .toast, #shareModal { display: none !important; }
+      body.report-modal-open main.container { display: none !important; }
+      .modal-backdrop:not(.open) { display: none !important; }
+      #reportModal.open {
+        position: static !important;
+        display: block !important;
+        background: transparent !important;
+        backdrop-filter: none !important;
+        padding: 0 !important;
+      }
+      #reportModal.open .modal-content {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        padding: 0 !important;
+      }
+      body { background: #fff !important; color: #000 !important; }
+      .card { box-shadow: none !important; border: 1px solid #ccc !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <!-- STICKY NAVIGATION BAR -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#" class="brand" onclick="switchTab('overview'); return false;">
+        <div class="brand-icon">I<sub>xy</sub></div>
+        <div>
+          InertiaLab
+          <span class="brand-sub">Engineering Mechanics</span>
+        </div>
+      </a>
+
+      <nav class="nav-tabs" aria-label="Primary Navigation">
+        <button class="nav-tab active" data-tab="overview" onclick="switchTab('overview')">Overview & Theory</button>
+        <button class="nav-tab" data-tab="pat" onclick="switchTab('pat')">Parallel-Axis Lab</button>
+        <button class="nav-tab" data-tab="poi" onclick="switchTab('poi')">Product of Inertia Lab</button>
+        <button class="nav-tab" data-tab="assignments" onclick="switchTab('assignments')">Student Assignments</button>
+      </nav>
+
+      <div class="header-actions">
+        <button class="btn btn-sm" id="themeToggle" onclick="toggleTheme()" title="Toggle Light/Dark Theme">🌙 Dark</button>
+        <button class="btn btn-sm" onclick="openShareModal()">📤 Share / Info</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==========================================================
+         TAB 1: OVERVIEW & THEORY
+         ========================================================== -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="hero">
+        <div>
+          <h1>Master Moments &amp; Products of Inertia Visually</h1>
+          <p>
+            An interactive offline lab for Engineering Mechanics. Drag shapes, watch the Parallel-Axis
+            transfer term explode with distance, explore quadrant signs for Product of Inertia, and complete
+            self-graded assignments with instant feedback.
+          </p>
+        </div>
+        <div class="hero-actions">
+          <button class="btn btn-primary" onclick="switchTab('pat')">Launch Parallel-Axis Lab →</button>
+          <button class="btn btn-secondary" onclick="switchTab('poi')">Product of Inertia Lab →</button>
+          <button class="btn" onclick="switchTab('assignments')">Open Assignments</button>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <!-- Card 1: Moment of Inertia -->
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">1. Moment of Inertia</h2>
+            <span class="badge badge-primary">I<sub>x</sub>, I<sub>y</sub></span>
+          </div>
+          <p style="font-size:0.9rem; color:var(--text-muted); margin-top:0;">
+            The <strong>second moment of area</strong> measures how a cross-section's area is distributed relative
+            to an axis—directly governing a beam's resistance to bending or rotation.
+          </p>
+          <div class="formula-box">
+            I<sub>x</sub> = &int; y<sup>2</sup> dA &nbsp;&nbsp;|&nbsp;&nbsp; I<sub>y</sub> = &int; x<sup>2</sup> dA
+          </div>
+          <p style="font-size:0.84rem; color:var(--text-light); margin-bottom:0; margin-top:10px;">
+            Units: <strong>mm<sup>4</sup></strong> or <strong>cm<sup>4</sup></strong>. Because distances are squared,
+            area farther from the axis contributes dramatically more stiffness. Always positive (&gt; 0).
+          </p>
+        </article>
+
+        <!-- Card 2: Parallel-Axis Theorem -->
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">2. Parallel-Axis Theorem</h2>
+            <span class="badge badge-secondary">Steiner's Theorem</span>
+          </div>
+          <svg viewBox="0 0 260 110" width="100%" height="110" style="margin-bottom:8px;">
+            <!-- x axis -->
+            <line x1="16" y1="88" x2="245" y2="88" stroke="#4f46e5" stroke-width="2"/>
+            <text x="236" y="82" font-size="11" fill="#4f46e5" font-weight="bold">x</text>
+            <!-- y axis -->
+            <line x1="36" y1="100" x2="36" y2="10" stroke="#0d9488" stroke-width="2"/>
+            <text x="42" y="18" font-size="11" fill="#0d9488" font-weight="bold">y</text>
+            <!-- shape -->
+            <rect x="108" y="20" width="90" height="44" rx="4" fill="rgba(79,70,229,0.14)" stroke="#4f46e5" stroke-width="2"/>
+            <!-- centroidal x_c axis -->
+            <line x1="92" y1="42" x2="215" y2="42" stroke="#4f46e5" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="218" y="45" font-size="10" fill="#4f46e5">x<tspan dy="3" font-size="8">c</tspan></text>
+            <!-- centroid dot -->
+            <circle cx="153" cy="42" r="4" fill="#e11d48"/>
+            <text x="159" y="38" font-size="10" fill="#e11d48" font-weight="bold">C</text>
+            <!-- d_y arrow -->
+            <line x1="72" y1="42" x2="72" y2="88" stroke="#0d9488" stroke-width="1.8"/>
+            <polygon points="72,42 68,49 76,49" fill="#0d9488"/>
+            <polygon points="72,88 68,81 76,81" fill="#0d9488"/>
+            <text x="48" y="69" font-size="11" fill="#0d9488" font-weight="bold">d<tspan dy="3" font-size="8">y</tspan></text>
+          </svg>
+          <div class="formula-box teal">
+            I<sub>x</sub> = I<sub>xc</sub> + A&middot;d<sub>y</sub><sup>2</sup><br/>
+            I<sub>y</sub> = I<sub>yc</sub> + A&middot;d<sub>x</sub><sup>2</sup>
+          </div>
+          <p style="font-size:0.84rem; color:var(--text-light); margin-bottom:0; margin-top:8px;">
+            Note: the theorem only works when transferring <strong>from</strong> the centroidal axis (C) to a parallel axis.
+          </p>
+        </article>
+
+        <!-- Card 3: Product of Inertia -->
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">3. Product of Inertia</h2>
+            <span class="badge badge-danger">Signed (+ / &minus;)</span>
+          </div>
+          <svg viewBox="0 0 260 105" width="100%" height="105" style="margin-bottom:8px;">
+            <rect x="130" y="6" width="110" height="44" fill="rgba(13,148,136,0.14)"/>
+            <rect x="20" y="50" width="110" height="44" fill="rgba(13,148,136,0.14)"/>
+            <rect x="20" y="6" width="110" height="44" fill="rgba(225,29,72,0.12)"/>
+            <rect x="130" y="50" width="110" height="44" fill="rgba(225,29,72,0.12)"/>
+            <line x1="15" y1="50" x2="245" y2="50" stroke="#475569" stroke-width="1.5"/>
+            <line x1="130" y1="4" x2="130" y2="98" stroke="#475569" stroke-width="1.5"/>
+            <text x="170" y="32" font-size="11" fill="#0d9488" font-weight="bold">Q1: +xy</text>
+            <text x="52" y="32" font-size="11" fill="#e11d48" font-weight="bold">Q2: &minus;xy</text>
+            <text x="52" y="76" font-size="11" fill="#0d9488" font-weight="bold">Q3: +xy</text>
+            <text x="170" y="76" font-size="11" fill="#e11d48" font-weight="bold">Q4: &minus;xy</text>
+          </svg>
+          <div class="formula-box coral">
+            I<sub>xy</sub> = &int; x&middot;y dA = I<sub>xcyc</sub> + A&middot;x&#772;&middot;y&#772;
+          </div>
+          <p style="font-size:0.84rem; color:var(--text-light); margin-bottom:0; margin-top:8px;">
+            <strong>Symmetry Rule:</strong> If <em>either</em> centroidal axis is an axis of symmetry, then <strong>I<sub>xcyc</sub> = 0</strong>.
+          </p>
+        </article>
+      </div>
+
+      <!-- Quick Reference Formula Table -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">4. Quick Reference Formula Table (Centroidal Axes)</h2>
+          <span class="badge badge-primary">Common Cross-Sections</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Shape</th>
+                <th>Diagram</th>
+                <th>Area (A)</th>
+                <th>Centroidal I<sub>xc</sub></th>
+                <th>Centroidal I<sub>yc</sub></th>
+                <th>Centroidal I<sub>xcyc</sub></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Rectangle</strong><br/><span style="color:var(--text-light);font-size:0.8rem;">width b, height h</span></td>
+                <td>
+                  <svg viewBox="0 0 80 54" width="76" height="50">
+                    <rect x="14" y="10" width="52" height="34" fill="rgba(79,70,229,0.16)" stroke="#4f46e5" stroke-width="2"/>
+                    <line x1="6" y1="27" x2="74" y2="27" stroke="#4f46e5" stroke-dasharray="3 2" stroke-width="1"/>
+                    <line x1="40" y1="4" x2="40" y2="50" stroke="#0d9488" stroke-dasharray="3 2" stroke-width="1"/>
+                    <circle cx="40" cy="27" r="3" fill="#e11d48"/>
+                  </svg>
+                </td>
+                <td class="math">b&middot;h</td>
+                <td class="math">b&middot;h<sup>3</sup> / 12</td>
+                <td class="math">h&middot;b<sup>3</sup> / 12</td>
+                <td><span class="badge badge-success">0 (symmetric)</span></td>
+              </tr>
+              <tr>
+                <td><strong>Circle</strong><br/><span style="color:var(--text-light);font-size:0.8rem;">radius R</span></td>
+                <td>
+                  <svg viewBox="0 0 80 54" width="76" height="50">
+                    <circle cx="40" cy="27" r="20" fill="rgba(13,148,136,0.16)" stroke="#0d9488" stroke-width="2"/>
+                    <line x1="12" y1="27" x2="68" y2="27" stroke="#4f46e5" stroke-dasharray="3 2" stroke-width="1"/>
+                    <line x1="40" y1="3" x2="40" y2="51" stroke="#0d9488" stroke-dasharray="3 2" stroke-width="1"/>
+                    <circle cx="40" cy="27" r="3" fill="#e11d48"/>
+                  </svg>
+                </td>
+                <td class="math">&pi;&middot;R<sup>2</sup></td>
+                <td class="math">&pi;&middot;R<sup>4</sup> / 4</td>
+                <td class="math">&pi;&middot;R<sup>4</sup> / 4</td>
+                <td><span class="badge badge-success">0 (symmetric)</span></td>
+              </tr>
+              <tr>
+                <td><strong>Right Triangle</strong><br/><span style="color:var(--text-light);font-size:0.8rem;">base b, height h</span></td>
+                <td>
+                  <svg viewBox="0 0 80 54" width="76" height="50">
+                    <polygon points="14,44 66,44 14,10" fill="rgba(225,29,72,0.14)" stroke="#e11d48" stroke-width="2"/>
+                    <circle cx="31" cy="33" r="3" fill="#e11d48"/>
+                    <text x="36" y="34" font-size="8" class="svg-label">C</text>
+                  </svg>
+                </td>
+                <td class="math">b&middot;h / 2</td>
+                <td class="math">b&middot;h<sup>3</sup> / 36</td>
+                <td class="math">h&middot;b<sup>3</sup> / 36</td>
+                <td class="math">&minus;b<sup>2</sup>h<sup>2</sup> / 72 <br/><span style="font-size:0.74rem;color:var(--text-light);">(or + depending on orientation)</span></td>
+              </tr>
+              <tr>
+                <td><strong>Semicircle</strong><br/><span style="color:var(--text-light);font-size:0.8rem;">radius R, flat base on x</span></td>
+                <td>
+                  <svg viewBox="0 0 80 54" width="76" height="50">
+                    <path d="M 14 42 A 26 26 0 0 1 66 42 Z" fill="rgba(217,119,6,0.16)" stroke="#d97706" stroke-width="2"/>
+                    <line x1="40" y1="8" x2="40" y2="48" stroke="#0d9488" stroke-dasharray="3 2" stroke-width="1"/>
+                    <circle cx="40" cy="31" r="3" fill="#e11d48"/>
+                  </svg>
+                </td>
+                <td class="math">&pi;&middot;R<sup>2</sup> / 2</td>
+                <td class="math">0.1098&middot;R<sup>4</sup></td>
+                <td class="math">&pi;&middot;R<sup>4</sup> / 8</td>
+                <td><span class="badge badge-success">0 (y-axis sym.)</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         TAB 2: PARALLEL-AXIS THEOREM INTERACTIVE LAB
+         ========================================================== -->
+    <section id="tab-pat" class="tab-panel">
+      <div class="lab-layout">
+        <!-- Left: Canvas & Controls -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Parallel-Axis Theorem Workspace</h2>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="patSnapCentroid()">Snap to Centroid (d=0)</button>
+              <button class="btn btn-sm" onclick="patReset()">Reset</button>
+            </div>
+          </div>
+
+          <div class="pill-group" id="patShapeGroup">
+            <button class="pill-btn active" data-shape="rect" onclick="setPatShape('rect')">Rectangle</button>
+            <button class="pill-btn" data-shape="circle" onclick="setPatShape('circle')">Circle</button>
+            <button class="pill-btn" data-shape="triangle" onclick="setPatShape('triangle')">Right Triangle</button>
+            <button class="pill-btn" data-shape="annulus" onclick="setPatShape('annulus')">Hollow Circle</button>
+          </div>
+
+          <div class="canvas-container">
+            <canvas id="patCanvas"></canvas>
+            <div class="canvas-hint">Drag the shape directly to change d<sub>x</sub> and d<sub>y</sub> (1 unit = 1 mm)</div>
+          </div>
+
+          <div class="control-grid">
+            <div class="slider-group" id="patCtrlB">
+              <label><span>Width (b)</span><span class="val" id="patValB">80 mm</span></label>
+              <input type="range" id="patSliderB" min="20" max="160" value="80" oninput="updatePatFromUI()" />
+            </div>
+            <div class="slider-group" id="patCtrlH">
+              <label><span>Height (h)</span><span class="val" id="patValH">50 mm</span></label>
+              <input type="range" id="patSliderH" min="20" max="140" value="50" oninput="updatePatFromUI()" />
+            </div>
+            <div class="slider-group" id="patCtrlR" style="display:none;">
+              <label><span>Outer Radius (R)</span><span class="val" id="patValR">45 mm</span></label>
+              <input type="range" id="patSliderR" min="20" max="90" value="45" oninput="updatePatFromUI()" />
+            </div>
+            <div class="slider-group" id="patCtrlRi" style="display:none;">
+              <label><span>Inner Radius (r)</span><span class="val" id="patValRi">22 mm</span></label>
+              <input type="range" id="patSliderRi" min="5" max="75" value="22" oninput="updatePatFromUI()" />
+            </div>
+            <div class="slider-group">
+              <label><span>Centroid X Offset (d<sub>x</sub>)</span><span class="val" id="patValDx">40 mm</span></label>
+              <input type="range" class="teal" id="patSliderDx" min="-150" max="150" value="40" oninput="updatePatFromUI()" />
+            </div>
+            <div class="slider-group">
+              <label><span>Centroid Y Offset (d<sub>y</sub>)</span><span class="val" id="patValDy">55 mm</span></label>
+              <input type="range" id="patSliderDy" min="-120" max="120" value="55" oninput="updatePatFromUI()" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Readout & Charts -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Live Calculation Readout</h2>
+            <div class="pill-group" style="margin:0;">
+              <button class="pill-btn active" style="padding:4px 9px;font-size:0.76rem;" data-axis="both" onclick="setPatAxis('both')">Both</button>
+              <button class="pill-btn" style="padding:4px 9px;font-size:0.76rem;" data-axis="ix" onclick="setPatAxis('ix')">I<sub>x</sub></button>
+              <button class="pill-btn teal" style="padding:4px 9px;font-size:0.76rem;" data-axis="iy" onclick="setPatAxis('iy')">I<sub>y</sub></button>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <div class="metric-label">Area (A)</div>
+              <div class="metric-value" id="patAreaOut">—</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Centroid (x&#772;, y&#772;)</div>
+              <div class="metric-value" id="patCentroidOut">—</div>
+            </div>
+            <div class="metric-card highlight-primary">
+              <div class="metric-label">Total I<sub>x</sub> = I<sub>xc</sub> + Ad<sub>y</sub><sup>2</sup></div>
+              <div class="metric-value" id="patIxTotal">—</div>
+            </div>
+            <div class="metric-card highlight-teal">
+              <div class="metric-label">Total I<sub>y</sub> = I<sub>yc</sub> + Ad<sub>x</sub><sup>2</sup></div>
+              <div class="metric-value" id="patIyTotal">—</div>
+            </div>
+          </div>
+
+          <!-- Stacked Bar Comparison -->
+          <div class="stacked-bar-wrap" id="patBarIxWrap">
+            <div class="stacked-bar-label">
+              <span>I<sub>x</sub> Breakdown: Centroidal vs. Transfer (A&middot;d<sub>y</sub><sup>2</sup>)</span>
+              <span id="patBarIxPct">—</span>
+            </div>
+            <div class="stacked-bar">
+              <div class="bar-seg-centroid" id="patBarIxC" style="width:20%;"></div>
+              <div class="bar-seg-transfer" id="patBarIxT" style="width:80%;"></div>
+            </div>
+          </div>
+
+          <div class="stacked-bar-wrap" id="patBarIyWrap">
+            <div class="stacked-bar-label">
+              <span>I<sub>y</sub> Breakdown: Centroidal vs. Transfer (A&middot;d<sub>x</sub><sup>2</sup>)</span>
+              <span id="patBarIyPct">—</span>
+            </div>
+            <div class="stacked-bar">
+              <div class="bar-seg-centroid" id="patBarIyC" style="width:30%;"></div>
+              <div class="bar-seg-transfer" id="patBarIyT" style="width:70%;"></div>
+            </div>
+          </div>
+
+          <div class="legend-row" style="margin-bottom:16px;">
+            <span><span class="legend-dot" style="background:var(--primary);"></span>Centroidal (I<sub>xc</sub> or I<sub>yc</sub>)</span>
+            <span><span class="legend-dot" style="background:var(--secondary);"></span>Transfer Term (A&middot;d<sup>2</sup>)</span>
+          </div>
+
+          <h3 style="font-size:0.86rem; margin:12px 0 6px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.04em;">
+            Step-by-Step Substitution
+          </h3>
+          <div class="formula-box" id="patFormulaBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         TAB 3: PRODUCT OF INERTIA INTERACTIVE LAB
+         ========================================================== -->
+    <section id="tab-poi" class="tab-panel">
+      <div class="lab-layout">
+        <!-- Left: Quadrant Canvas -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Product of Inertia Quadrant Lab</h2>
+            <span class="badge badge-success" id="poiSymBadge">Axis of Symmetry → I<sub>xcyc</sub> = 0</span>
+          </div>
+
+          <div class="pill-group" id="poiShapeGroup">
+            <button class="pill-btn active" data-shape="rect" onclick="setPoiShape('rect')">Rectangle</button>
+            <button class="pill-btn" data-shape="triangle" onclick="setPoiShape('triangle')">Right Triangle</button>
+            <button class="pill-btn" data-shape="lshape" onclick="setPoiShape('lshape')">L-Shape</button>
+            <button class="pill-btn" data-shape="rotrect" onclick="setPoiShape('rotrect')">Rotatable Rect</button>
+          </div>
+
+          <div class="canvas-container">
+            <canvas id="poiCanvas"></canvas>
+            <div class="canvas-hint">Drag shape across quadrants to see I<sub>xy</sub> flip sign!</div>
+          </div>
+
+          <div class="control-grid">
+            <div class="slider-group">
+              <label><span>Width (b)</span><span class="val" id="poiValB">80 mm</span></label>
+              <input type="range" id="poiSliderB" min="24" max="150" value="80" oninput="updatePoiFromUI()" />
+            </div>
+            <div class="slider-group">
+              <label><span>Height (h)</span><span class="val" id="poiValH">50 mm</span></label>
+              <input type="range" id="poiSliderH" min="24" max="130" value="50" oninput="updatePoiFromUI()" />
+            </div>
+            <div class="slider-group">
+              <label><span>Centroid x&#772;</span><span class="val" id="poiValX">55 mm</span></label>
+              <input type="range" class="teal" id="poiSliderX" min="-140" max="140" value="55" oninput="updatePoiFromUI()" />
+            </div>
+            <div class="slider-group">
+              <label><span>Centroid y&#772;</span><span class="val" id="poiValY">50 mm</span></label>
+              <input type="range" class="coral" id="poiSliderY" min="-110" max="110" value="50" oninput="updatePoiFromUI()" />
+            </div>
+            <div class="slider-group" id="poiAngleWrap" style="display:none; grid-column: 1 / -1;">
+              <label><span>Rotation Angle (&theta;)</span><span class="val" id="poiValTheta">30&deg;</span></label>
+              <input type="range" id="poiSliderTheta" min="0" max="90" value="30" oninput="updatePoiFromUI()" />
+            </div>
+            <div class="slider-group" id="poiFlipWrap" style="display:none; grid-column: 1 / -1;">
+              <button class="btn btn-sm" onclick="flipPoiTriangle()">⇄ Flip Triangle Orientation (Q1/Q3 vs Q2/Q4 slope)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Readout & Mini Principal Axes Plot -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Signed I<sub>xy</sub> Breakdown</h2>
+            <button class="btn btn-sm" onclick="poiReset()">Reset</button>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <div class="metric-label">Area (A)</div>
+              <div class="metric-value" id="poiAreaOut">—</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Centroid (x&#772;, y&#772;)</div>
+              <div class="metric-value" id="poiCentroidOut">—</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Centroidal I<sub>xcyc</sub></div>
+              <div class="metric-value" id="poiIxcYcOut">—</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Transfer (A&middot;x&#772;&middot;y&#772;)</div>
+              <div class="metric-value" id="poiTransferOut">—</div>
+            </div>
+          </div>
+
+          <div class="metric-card highlight-teal" id="poiTotalCard" style="margin-bottom:14px;">
+            <div class="metric-label">Total Product of Inertia (I<sub>xy</sub> = I<sub>xcyc</sub> + A&middot;x&#772;&middot;y&#772;)</div>
+            <div class="metric-value" style="font-size:1.35rem;" id="poiTotalOut">—</div>
+          </div>
+
+          <div class="formula-box teal" id="poiFormulaBox" style="margin-bottom:16px;"></div>
+
+          <!-- Principal Axes Mini Plot -->
+          <div style="border-top:1px solid var(--border); padding-top:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:0.86rem;" id="poiPlotTitle">Angle Preview: Centroidal I<sub>xcyc</sub>(&theta;)</strong>
+              <span class="badge badge-primary" id="poiAngleBadge">&theta; = 0&deg; &rarr; Principal Axis</span>
+            </div>
+            <canvas id="poiPlotCanvas" style="display:block; width:100%; height:150px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:8px;"></canvas>
+            <p style="font-size:0.78rem; color:var(--text-light); margin:6px 0 0;" id="poiPlotCaption">
+              For a rectangle rotated CCW by &theta;: <span class="math">I<sub>xcyc</sub>(&theta;) = &frac12;(I<sub>yc,0</sub> &minus; I<sub>xc,0</sub>) sin(2&theta;)</span>.
+              Notice it equals <strong>0</strong> at &theta; = 0&deg; and 90&deg; (the principal axes).
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         TAB 4: INTERACTIVE STUDENT ASSIGNMENTS
+         ========================================================== -->
+    <section id="tab-assignments" class="tab-panel">
+      <div class="card student-bar no-print">
+        <div class="student-inputs">
+          <input type="text" class="text-input" id="studentName" placeholder="Student Name" oninput="saveStudentInfo()" />
+          <input type="text" class="text-input" id="studentId" placeholder="Roll No. / ID" oninput="saveStudentInfo()" />
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="randomizeAssignments()">🎲 Randomize Numbers</button>
+          <button class="btn btn-primary btn-sm" onclick="openReportModal()">📄 Generate Submission Report</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <strong style="font-size:0.92rem;">Assignment Progress &amp; Score</strong>
+          <span id="progressText" style="font-family:var(--font-mono); font-size:0.86rem; font-weight:700;">0 / 6 Completed • Score: 0 / 6 (0%)</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <div id="assignmentsContainer"></div>
+    </section>
+  </main>
+
+  <!-- SHARE / INFO MODAL -->
+  <div class="modal-backdrop" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle" onclick="if(event.target===this) closeModal('shareModal')">
+    <div class="modal-content">
+      <div class="card-header">
+        <h2 class="card-title" id="shareModalTitle">Share &amp; Offline Info</h2>
+        <button class="btn btn-sm" onclick="closeModal('shareModal')" aria-label="Close modal">✕</button>
+      </div>
+      <p style="font-size:0.92rem; color:var(--text-muted);">
+        <strong>InertiaLab</strong> is a single, completely self-contained HTML file with <strong>zero external CDN dependencies</strong>.
+        It runs offline in any modern browser on desktop, tablet, or mobile.
+      </p>
+      <div class="formula-box">
+        • Share via Email, LMS, Google Drive, or USB drive<br/>
+        • Student Name &amp; ID are saved locally in the browser<br/>
+        • Tolerance for numeric problems: &plusmn;2%
+      </div>
+      <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+        <button class="btn btn-primary" onclick="closeModal('shareModal')">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUBMISSION REPORT MODAL -->
+  <div class="modal-backdrop" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle" onclick="if(event.target===this) closeModal('reportModal')">
+    <div class="modal-content">
+      <div class="card-header">
+        <h2 class="card-title" id="reportModalTitle">Student Submission Report</h2>
+        <button class="btn btn-sm no-print" onclick="closeModal('reportModal')" aria-label="Close modal">✕</button>
+      </div>
+      <div id="reportBody"></div>
+      <div style="margin-top:18px; display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;" class="no-print">
+        <button class="btn" onclick="copyReportText()">📋 Copy Summary Text</button>
+        <button class="btn btn-primary" onclick="window.print()">🖨 Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Copied!</div>
+
+  <script>
+    /* ============================================================
+       GLOBAL UTILITIES & THEME
+       ============================================================ */
+    let toastTimer = null;
+
+    function cleanZero(n, eps = 1e-6) {
+      if (!Number.isFinite(n)) return 0;
+      return Math.abs(n) < eps ? 0 : n;
+    }
+
+    function fmtNum(n, digits = 0) {
+      if (!Number.isFinite(n)) return '0';
+      const cleaned = cleanZero(n);
+      const abs = Math.abs(cleaned);
+      if (abs >= 1e7) return (cleaned / 1e6).toFixed(2) + '×10⁶';
+      if (abs >= 1e5) {
+        const rounded = Math.round(cleaned);
+        return (rounded === 0 ? 0 : rounded).toLocaleString();
+      }
+      const rounded = Number(cleaned.toFixed(digits));
+      return (rounded === 0 ? 0 : rounded).toLocaleString(undefined, { maximumFractionDigits: digits });
+    }
+
+    function fmtSigned(n, digits = 0) {
+      const cleaned = cleanZero(n);
+      const formatted = fmtNum(cleaned, digits);
+      if (formatted === '0') return '0';
+      return (cleaned > 0 ? '+' : '') + formatted;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeStorageGet(key) {
+      try { return window.localStorage.getItem(key); } catch (_) { return null; }
+    }
+
+    function safeStorageSet(key, val) {
+      try { window.localStorage.setItem(key, val); } catch (_) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('show');
+        toastTimer = null;
+      }, 2200);
+    }
+
+    function getThemeColors() {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      return {
+        dark,
+        grid: dark ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.14)',
+        axis: dark ? '#cbd5e1' : '#334155',
+        text: dark ? '#e2e8f0' : '#0f172a',
+        muted: dark ? '#94a3b8' : '#64748b',
+        primary: dark ? '#818cf8' : '#4f46e5',
+        primaryFill: dark ? 'rgba(129,140,248,0.22)' : 'rgba(79,70,229,0.16)',
+        secondary: dark ? '#2dd4bf' : '#0d9488',
+        secondaryFill: dark ? 'rgba(45,212,191,0.16)' : 'rgba(13,148,136,0.12)',
+        danger: dark ? '#fb7185' : '#e11d48',
+        dangerFill: dark ? 'rgba(251,113,133,0.16)' : 'rgba(225,29,72,0.11)',
+        bg: dark ? '#1a2640' : '#f8fafc'
+      };
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.getAttribute('data-theme') === 'dark';
+      html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      document.getElementById('themeToggle').textContent = isDark ? '🌙 Dark' : '☀️ Light';
+      if (document.getElementById('tab-pat').classList.contains('active')) drawPat();
+      if (document.getElementById('tab-poi').classList.contains('active')) drawPoi();
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      document.querySelector(`.nav-tab[data-tab="${tabId}"]`).classList.add('active');
+      if (tabId === 'pat') { resizeCanvas('patCanvas'); drawPat(); }
+      if (tabId === 'poi') { resizeCanvas('poiCanvas'); drawPoi(); }
+    }
+
+    function openShareModal() { document.getElementById('shareModal').classList.add('open'); }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+      if (id === 'reportModal') document.body.classList.remove('report-modal-open');
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      document.querySelectorAll('.modal-backdrop.open').forEach(m => closeModal(m.id));
+    });
+
+    function resizeCanvas(id) {
+      const c = document.getElementById(id);
+      if (!c) return null;
+      const rect = c.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const dpr = window.devicePixelRatio || 1;
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+      if (c.width !== targetW || c.height !== targetH) {
+        c.width = targetW;
+        c.height = targetH;
+      }
+      const ctx = c.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, W: rect.width, H: rect.height };
+    }
+
+    function attachCanvasDrag(canvasId, bounds, onMove) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      let dragging = false;
+      const getCoords = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return null;
+        const point = e.touches && e.touches[0] ? e.touches[0] : e;
+        const scale = Math.min(rect.width, rect.height) / 340;
+        if (scale <= 0) return null;
+        const x = (point.clientX - rect.left - rect.width / 2) / scale;
+        const y = -(point.clientY - rect.top - rect.height / 2) / scale;
+        return {
+          x: Math.max(bounds.minX, Math.min(bounds.maxX, Math.round(x))),
+          y: Math.max(bounds.minY, Math.min(bounds.maxY, Math.round(y)))
+        };
+      };
+      const move = (e) => {
+        if (!dragging) return;
+        if (e.cancelable) e.preventDefault();
+        const c = getCoords(e);
+        if (c) onMove(c.x, c.y);
+      };
+      const start = (e) => {
+        if (e.type === 'mousedown' && e.button !== 0) return;
+        dragging = true;
+        move(e);
+      };
+      const end = () => { dragging = false; };
+      canvas.addEventListener('mousedown', start);
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      window.addEventListener('touchmove', move, { passive: false });
+      window.addEventListener('touchend', end);
+      window.addEventListener('touchcancel', end);
+    }
+
+    window.addEventListener('resize', () => {
+      if (document.getElementById('tab-pat').classList.contains('active')) { resizeCanvas('patCanvas'); drawPat(); }
+      if (document.getElementById('tab-poi').classList.contains('active')) { resizeCanvas('poiCanvas'); drawPoi(); }
+    });
+
+    /* ============================================================
+       TAB 2: PARALLEL-AXIS THEOREM LAB
+       ============================================================ */
+    const patState = {
+      shape: 'rect',
+      axisMode: 'both',
+      b: 80,
+      h: 50,
+      R: 45,
+      r: 22,
+      dx: 40,
+      dy: 55
+    };
+
+    function setPatShape(shape) {
+      patState.shape = shape;
+      document.querySelectorAll('#patShapeGroup .pill-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.shape === shape);
+      });
+      const isCircle = shape === 'circle' || shape === 'annulus';
+      document.getElementById('patCtrlB').style.display = isCircle ? 'none' : 'block';
+      document.getElementById('patCtrlH').style.display = isCircle ? 'none' : 'block';
+      document.getElementById('patCtrlR').style.display = isCircle ? 'block' : 'none';
+      document.getElementById('patCtrlRi').style.display = shape === 'annulus' ? 'block' : 'none';
+      drawPat();
+    }
+
+    function setPatAxis(mode) {
+      patState.axisMode = mode;
+      document.querySelectorAll('#tab-pat [data-axis]').forEach(b => {
+        b.classList.toggle('active', b.dataset.axis === mode);
+      });
+      document.getElementById('patBarIxWrap').style.opacity = mode === 'iy' ? 0.35 : 1;
+      document.getElementById('patBarIyWrap').style.opacity = mode === 'ix' ? 0.35 : 1;
+      drawPat();
+    }
+
+    function updatePatFromUI() {
+      patState.b = +document.getElementById('patSliderB').value;
+      patState.h = +document.getElementById('patSliderH').value;
+      patState.R = +document.getElementById('patSliderR').value;
+      let ri = +document.getElementById('patSliderRi').value;
+      if (ri >= patState.R - 4) { ri = Math.max(5, patState.R - 4); document.getElementById('patSliderRi').value = ri; }
+      patState.r = ri;
+      patState.dx = +document.getElementById('patSliderDx').value;
+      patState.dy = +document.getElementById('patSliderDy').value;
+      drawPat();
+    }
+
+    function patSnapCentroid() {
+      patState.dx = 0; patState.dy = 0;
+      document.getElementById('patSliderDx').value = 0;
+      document.getElementById('patSliderDy').value = 0;
+      drawPat();
+    }
+
+    function patReset() {
+      patState.b = 80; patState.h = 50; patState.R = 45; patState.r = 22;
+      patState.dx = 40; patState.dy = 55;
+      document.getElementById('patSliderB').value = 80;
+      document.getElementById('patSliderH').value = 50;
+      document.getElementById('patSliderR').value = 45;
+      document.getElementById('patSliderRi').value = 22;
+      document.getElementById('patSliderDx').value = 40;
+      document.getElementById('patSliderDy').value = 55;
+      drawPat();
+    }
+
+    function computePatMetrics() {
+      const { shape, b, h, R, r, dx, dy } = patState;
+      let A = 0, Ixc = 0, Iyc = 0;
+      if (shape === 'rect') {
+        A = b * h;
+        Ixc = (b * Math.pow(h, 3)) / 12;
+        Iyc = (h * Math.pow(b, 3)) / 12;
+      } else if (shape === 'circle') {
+        A = Math.PI * R * R;
+        Ixc = (Math.PI * Math.pow(R, 4)) / 4;
+        Iyc = Ixc;
+      } else if (shape === 'triangle') {
+        A = 0.5 * b * h;
+        Ixc = (b * Math.pow(h, 3)) / 36;
+        Iyc = (h * Math.pow(b, 3)) / 36;
+      } else if (shape === 'annulus') {
+        A = Math.PI * (R * R - r * r);
+        Ixc = (Math.PI / 4) * (Math.pow(R, 4) - Math.pow(r, 4));
+        Iyc = Ixc;
+      }
+      const Tx = A * dy * dy;
+      const Ty = A * dx * dx;
+      return { A, Ixc, Iyc, Tx, Ty, Ix: Ixc + Tx, Iy: Iyc + Ty };
+    }
+
+    function drawPat() {
+      // Update labels & readouts regardless of whether the tab is currently visible
+      document.getElementById('patValB').textContent = `${patState.b} mm`;
+      document.getElementById('patValH').textContent = `${patState.h} mm`;
+      document.getElementById('patValR').textContent = `${patState.R} mm`;
+      document.getElementById('patValRi').textContent = `${patState.r} mm`;
+      document.getElementById('patValDx').textContent = `${Math.round(patState.dx)} mm`;
+      document.getElementById('patValDy').textContent = `${Math.round(patState.dy)} mm`;
+
+      const m = computePatMetrics();
+      document.getElementById('patAreaOut').textContent = `${fmtNum(m.A)} mm²`;
+      document.getElementById('patCentroidOut').textContent = `(${Math.round(patState.dx)}, ${Math.round(patState.dy)}) mm`;
+      document.getElementById('patIxTotal').textContent = `${fmtNum(m.Ix)} mm⁴`;
+      document.getElementById('patIyTotal').textContent = `${fmtNum(m.Iy)} mm⁴`;
+
+      const pIxC = m.Ix > 0 ? (m.Ixc / m.Ix) * 100 : 100;
+      const pIyC = m.Iy > 0 ? (m.Iyc / m.Iy) * 100 : 100;
+      const pIxCRound = Math.round(pIxC);
+      const pIyCRound = Math.round(pIyC);
+      document.getElementById('patBarIxC').style.width = pIxC.toFixed(1) + '%';
+      document.getElementById('patBarIxT').style.width = (100 - pIxC).toFixed(1) + '%';
+      document.getElementById('patBarIxPct').textContent = `${pIxCRound}% / ${100 - pIxCRound}%`;
+
+      document.getElementById('patBarIyC').style.width = pIyC.toFixed(1) + '%';
+      document.getElementById('patBarIyT').style.width = (100 - pIyC).toFixed(1) + '%';
+      document.getElementById('patBarIyPct').textContent = `${pIyCRound}% / ${100 - pIyCRound}%`;
+
+      document.getElementById('patFormulaBox').innerHTML =
+        `<strong>I<sub>x</sub></strong> = I<sub>xc</sub> + A&middot;d<sub>y</sub><sup>2</sup><br/>` +
+        `= ${fmtNum(m.Ixc)} + (${fmtNum(m.A)}) &times; (${Math.round(patState.dy)})<sup>2</sup><br/>` +
+        `= ${fmtNum(m.Ixc)} + ${fmtNum(m.Tx)} = <strong>${fmtNum(m.Ix)} mm<sup>4</sup></strong><br/><br/>` +
+        `<strong>I<sub>y</sub></strong> = I<sub>yc</sub> + A&middot;d<sub>x</sub><sup>2</sup><br/>` +
+        `= ${fmtNum(m.Iyc)} + (${fmtNum(m.A)}) &times; (${Math.round(patState.dx)})<sup>2</sup><br/>` +
+        `= ${fmtNum(m.Iyc)} + ${fmtNum(m.Ty)} = <strong>${fmtNum(m.Iy)} mm<sup>4</sup></strong>`;
+
+      const sized = resizeCanvas('patCanvas');
+      if (!sized) return;
+      const { ctx, W, H } = sized;
+      const colors = getThemeColors();
+      const cx0 = W / 2, cy0 = H / 2;
+      const scale = Math.min(W, H) / 340; // pixels per mm
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = colors.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Grid
+      ctx.strokeStyle = colors.grid;
+      ctx.lineWidth = 1;
+      const step = 20 * scale;
+      for (let x = cx0 % step; x < W; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      }
+      for (let y = cy0 % step; y < H; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      // Axes
+      ctx.strokeStyle = colors.axis;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, cy0); ctx.lineTo(W, cy0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx0, 0); ctx.lineTo(cx0, H); ctx.stroke();
+      ctx.fillStyle = colors.text;
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText('x', W - 18, cy0 - 8);
+      ctx.fillText('y', cx0 + 8, 18);
+
+      const sx = cx0 + patState.dx * scale;
+      const sy = cy0 - patState.dy * scale;
+
+      // Centroidal dashed axes
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = colors.primary;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(sx - 90, sy); ctx.lineTo(sx + 90, sy); ctx.stroke();
+      ctx.strokeStyle = colors.secondary;
+      ctx.beginPath(); ctx.moveTo(sx, sy - 75); ctx.lineTo(sx, sy + 75); ctx.stroke();
+      ctx.restore();
+
+      // Shape
+      ctx.fillStyle = colors.primaryFill;
+      ctx.strokeStyle = colors.primary;
+      ctx.lineWidth = 2.2;
+      if (patState.shape === 'rect') {
+        const bw = patState.b * scale, hh = patState.h * scale;
+        ctx.beginPath();
+        ctx.rect(sx - bw / 2, sy - hh / 2, bw, hh);
+        ctx.fill(); ctx.stroke();
+      } else if (patState.shape === 'circle') {
+        const rr = patState.R * scale;
+        ctx.beginPath();
+        ctx.arc(sx, sy, rr, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      } else if (patState.shape === 'annulus') {
+        const ro = patState.R * scale, ri = patState.r * scale;
+        ctx.beginPath();
+        ctx.arc(sx, sy, ro, 0, Math.PI * 2);
+        ctx.arc(sx, sy, ri, 0, Math.PI * 2, true);
+        ctx.fill();
+        ctx.beginPath(); ctx.arc(sx, sy, ro, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(sx, sy, ri, 0, Math.PI * 2); ctx.stroke();
+      } else if (patState.shape === 'triangle') {
+        const bw = patState.b * scale, hh = patState.h * scale;
+        // Centroid of right triangle is at (b/3, h/3) from right angle
+        const x0 = sx - bw / 3, y0 = sy + hh / 3;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + bw, y0);
+        ctx.lineTo(x0, y0 - hh);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      }
+
+      // Distance lines dx, dy
+      if (Math.abs(patState.dy) > 2 && patState.axisMode !== 'iy') {
+        ctx.strokeStyle = colors.primary;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(sx, cy0); ctx.lineTo(sx, sy); ctx.stroke();
+        ctx.fillStyle = colors.primary;
+        ctx.font = 'bold 12px monospace';
+        const dyLabel = `dy=${Math.round(patState.dy)}`;
+        const dyLabelX = sx > W - 70 ? sx - 54 : sx + 6;
+        ctx.fillText(dyLabel, dyLabelX, (cy0 + sy) / 2);
+      }
+      if (Math.abs(patState.dx) > 2 && patState.axisMode !== 'ix') {
+        ctx.strokeStyle = colors.secondary;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(cx0, sy); ctx.lineTo(sx, sy); ctx.stroke();
+        ctx.fillStyle = colors.secondary;
+        ctx.font = 'bold 12px monospace';
+        const dxLabelY = sy < 24 ? sy + 14 : sy - 7;
+        ctx.fillText(`dx=${Math.round(patState.dx)}`, (cx0 + sx) / 2 - 20, dxLabelY);
+      }
+
+      // Centroid marker
+      ctx.beginPath();
+      ctx.arc(sx, sy, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = colors.danger;
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = colors.text;
+      ctx.font = 'bold 12px sans-serif';
+      const cLabel = `C (${Math.round(patState.dx)}, ${Math.round(patState.dy)})`;
+      const cTextW = ctx.measureText(cLabel).width;
+      const cLabelX = sx + 9 + cTextW > W - 6 ? sx - cTextW - 10 : sx + 9;
+      const cLabelY = sy - 9 < 14 ? sy + 18 : sy - 9;
+      ctx.fillText(cLabel, cLabelX, cLabelY);
+    }
+
+    attachCanvasDrag('patCanvas', { minX: -150, maxX: 150, minY: -120, maxY: 120 }, (dx, dy) => {
+      patState.dx = dx;
+      patState.dy = dy;
+      document.getElementById('patSliderDx').value = dx;
+      document.getElementById('patSliderDy').value = dy;
+      drawPat();
+    });
+
+    /* ============================================================
+       TAB 3: PRODUCT OF INERTIA LAB
+       ============================================================ */
+    const poiState = {
+      shape: 'rect',
+      b: 80,
+      h: 50,
+      x: 55,
+      y: 50,
+      theta: 30,
+      triFlip: false
+    };
+
+    function setPoiShape(shape) {
+      poiState.shape = shape;
+      document.querySelectorAll('#poiShapeGroup .pill-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.shape === shape);
+      });
+      document.getElementById('poiAngleWrap').style.display = shape === 'rotrect' ? 'block' : 'none';
+      document.getElementById('poiFlipWrap').style.display = shape === 'triangle' ? 'block' : 'none';
+      drawPoi();
+    }
+
+    function flipPoiTriangle() {
+      poiState.triFlip = !poiState.triFlip;
+      drawPoi();
+    }
+
+    function updatePoiFromUI() {
+      poiState.b = +document.getElementById('poiSliderB').value;
+      poiState.h = +document.getElementById('poiSliderH').value;
+      poiState.x = +document.getElementById('poiSliderX').value;
+      poiState.y = +document.getElementById('poiSliderY').value;
+      poiState.theta = +document.getElementById('poiSliderTheta').value;
+      drawPoi();
+    }
+
+    function poiReset() {
+      poiState.b = 80; poiState.h = 50; poiState.x = 55; poiState.y = 50; poiState.theta = 30; poiState.triFlip = false;
+      document.getElementById('poiSliderB').value = 80;
+      document.getElementById('poiSliderH').value = 50;
+      document.getElementById('poiSliderX').value = 55;
+      document.getElementById('poiSliderY').value = 50;
+      document.getElementById('poiSliderTheta').value = 30;
+      drawPoi();
+    }
+
+    function getLShapeGeom(b, h) {
+      // Composite of 2 equal-thickness legs (t = round(0.32 * min(b, h)))
+      const t = Math.round(Math.min(b, h) * 0.32);
+      const A1 = t * h, x1 = -b / 2 + t / 2, y1 = 0;
+      const A2 = (b - t) * t, x2 = -b / 2 + t + (b - t) / 2, y2 = -h / 2 + t / 2;
+      const A = A1 + A2;
+      const xc = (A1 * x1 + A2 * x2) / A;
+      const yc = (A1 * y1 + A2 * y2) / A;
+      const Ixc0 = (t * Math.pow(h, 3)) / 12 + A1 * Math.pow(y1 - yc, 2) + ((b - t) * Math.pow(t, 3)) / 12 + A2 * Math.pow(y2 - yc, 2);
+      const Iyc0 = (h * Math.pow(t, 3)) / 12 + A1 * Math.pow(x1 - xc, 2) + (t * Math.pow(b - t, 3)) / 12 + A2 * Math.pow(x2 - xc, 2);
+      const Ixcyc0 = A1 * (x1 - xc) * (y1 - yc) + A2 * (x2 - xc) * (y2 - yc);
+      return { t, A, xc, yc, Ixc0, Iyc0, Ixcyc0 };
+    }
+
+    function computePoiMetrics() {
+      const { shape, b, h, x, y, theta, triFlip } = poiState;
+      let A = 0, Ixc0 = 0, Iyc0 = 0, Ixcyc0 = 0, Ixcyc = 0;
+      let badgeClass = 'badge-success';
+      let badgeHtml = 'Axis of Symmetry Detected &rarr; I<sub>xcyc</sub> = 0';
+
+      if (shape === 'rect') {
+        A = b * h;
+        Ixc0 = (b * Math.pow(h, 3)) / 12;
+        Iyc0 = (h * Math.pow(b, 3)) / 12;
+        Ixcyc0 = 0;
+        Ixcyc = 0;
+      } else if (shape === 'triangle') {
+        A = 0.5 * b * h;
+        Ixc0 = (b * Math.pow(h, 3)) / 36;
+        Iyc0 = (h * Math.pow(b, 3)) / 36;
+        const mag = (b * b * h * h) / 72;
+        Ixcyc0 = triFlip ? mag : -mag;
+        Ixcyc = Ixcyc0;
+        badgeClass = 'badge-amber';
+        badgeHtml = 'Asymmetric &rarr; Non-zero I<sub>xcyc</sub>';
+      } else if (shape === 'lshape') {
+        const lg = getLShapeGeom(b, h);
+        A = lg.A;
+        Ixc0 = lg.Ixc0;
+        Iyc0 = lg.Iyc0;
+        Ixcyc0 = lg.Ixcyc0;
+        Ixcyc = Ixcyc0;
+        badgeClass = 'badge-amber';
+        badgeHtml = 'Asymmetric &rarr; Non-zero I<sub>xcyc</sub>';
+      } else if (shape === 'rotrect') {
+        A = b * h;
+        Ixc0 = (b * Math.pow(h, 3)) / 12;
+        Iyc0 = (h * Math.pow(b, 3)) / 12;
+        Ixcyc0 = 0;
+        const rad = (theta * Math.PI) / 180;
+        // Shape rotates CCW by theta relative to fixed axes: I_xy = 0.5*(Iyc0 - Ixc0)*sin(2*theta)
+        Ixcyc = cleanZero(0.5 * (Iyc0 - Ixc0) * Math.sin(2 * rad));
+        const isSquare = Math.abs(b - h) < 1e-6;
+        const isAxisSym = Math.abs(Math.sin(2 * rad)) < 0.01 || (isSquare && Math.abs(Math.cos(2 * rad)) < 0.01);
+        if (isAxisSym) {
+          badgeClass = 'badge-success';
+          badgeHtml = 'Axis of Symmetry Detected &rarr; I<sub>xcyc</sub> = 0';
+        } else if (isSquare) {
+          badgeClass = 'badge-success';
+          badgeHtml = 'Square (I<sub>xc</sub> = I<sub>yc</sub>) &rarr; I<sub>xcyc</sub> = 0';
+        } else {
+          badgeClass = 'badge-amber';
+          badgeHtml = 'Asymmetric &rarr; Non-zero I<sub>xcyc</sub>';
+        }
+      }
+
+      const transfer = cleanZero(A * x * y);
+      const Ixy = cleanZero(Ixcyc + transfer);
+      return { A, Ixc0, Iyc0, Ixcyc0, Ixcyc, transfer, Ixy, badgeClass, badgeHtml };
+    }
+
+    function drawPoi() {
+      // UI labels & readouts
+      document.getElementById('poiValB').textContent = `${poiState.b} mm`;
+      document.getElementById('poiValH').textContent = `${poiState.h} mm`;
+      document.getElementById('poiValX').textContent = `${Math.round(poiState.x)} mm`;
+      document.getElementById('poiValY').textContent = `${Math.round(poiState.y)} mm`;
+      document.getElementById('poiValTheta').textContent = `${poiState.theta}°`;
+
+      const m = computePoiMetrics();
+      const symBadge = document.getElementById('poiSymBadge');
+      symBadge.className = 'badge ' + m.badgeClass;
+      symBadge.innerHTML = m.badgeHtml;
+
+      document.getElementById('poiAreaOut').textContent = `${fmtNum(m.A)} mm²`;
+      document.getElementById('poiCentroidOut').textContent = `(${Math.round(poiState.x)}, ${Math.round(poiState.y)}) mm`;
+      document.getElementById('poiIxcYcOut').textContent = `${fmtSigned(m.Ixcyc)} mm⁴`;
+      document.getElementById('poiTransferOut').textContent = `${fmtSigned(m.transfer)} mm⁴`;
+      document.getElementById('poiTotalOut').textContent = `${fmtSigned(m.Ixy)} mm⁴`;
+
+      const totalCard = document.getElementById('poiTotalCard');
+      totalCard.className = 'metric-card ' + (m.Ixy < 0 ? 'highlight-danger' : 'highlight-teal');
+
+      document.getElementById('poiFormulaBox').innerHTML =
+        `<strong>I<sub>xy</sub></strong> = I<sub>xcyc</sub> + A&middot;x&#772;&middot;y&#772;<br/>` +
+        `= (${fmtNum(m.Ixcyc)}) + (${fmtNum(m.A)}) &times; (${Math.round(poiState.x)}) &times; (${Math.round(poiState.y)})<br/>` +
+        `= (${fmtNum(m.Ixcyc)}) + (${fmtNum(m.transfer)}) = <strong>${fmtSigned(m.Ixy)} mm<sup>4</sup></strong>`;
+
+      const sized = resizeCanvas('poiCanvas');
+      if (sized) {
+        const { ctx, W, H } = sized;
+        const colors = getThemeColors();
+        const cx0 = W / 2, cy0 = H / 2;
+        const scale = Math.min(W, H) / 340;
+
+        ctx.clearRect(0, 0, W, H);
+        // Shaded quadrants
+        ctx.fillStyle = colors.secondaryFill; // +Q1 & +Q3
+        ctx.fillRect(cx0, 0, W / 2, H / 2);
+        ctx.fillRect(0, cy0, W / 2, H / 2);
+        ctx.fillStyle = colors.dangerFill; // -Q2 & -Q4
+        ctx.fillRect(0, 0, W / 2, H / 2);
+        ctx.fillRect(cx0, cy0, W / 2, H / 2);
+
+        // Quadrant labels
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillStyle = colors.secondary;
+        ctx.fillText('Q1 (+xy)', W - 64, 22);
+        ctx.fillText('Q3 (+xy)', 14, H - 14);
+        ctx.fillStyle = colors.danger;
+        ctx.fillText('Q2 (−xy)', 14, 22);
+        ctx.fillText('Q4 (−xy)', W - 64, H - 14);
+
+        // Axes
+        ctx.strokeStyle = colors.axis;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, cy0); ctx.lineTo(W, cy0); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx0, 0); ctx.lineTo(cx0, H); ctx.stroke();
+
+        const sx = cx0 + poiState.x * scale;
+        const sy = cy0 - poiState.y * scale;
+        const bw = poiState.b * scale, hh = poiState.h * scale;
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.fillStyle = colors.primaryFill;
+        ctx.strokeStyle = colors.primary;
+        ctx.lineWidth = 2.2;
+
+        if (poiState.shape === 'rect') {
+          ctx.fillRect(-bw / 2, -hh / 2, bw, hh);
+          ctx.strokeRect(-bw / 2, -hh / 2, bw, hh);
+        } else if (poiState.shape === 'rotrect') {
+          ctx.rotate(-(poiState.theta * Math.PI) / 180);
+          ctx.fillRect(-bw / 2, -hh / 2, bw, hh);
+          ctx.strokeRect(-bw / 2, -hh / 2, bw, hh);
+        } else if (poiState.shape === 'triangle') {
+          ctx.beginPath();
+          if (!poiState.triFlip) {
+            ctx.moveTo(-bw / 3, hh / 3);
+            ctx.lineTo(2 * bw / 3, hh / 3);
+            ctx.lineTo(-bw / 3, -2 * hh / 3);
+          } else {
+            ctx.moveTo(bw / 3, hh / 3);
+            ctx.lineTo(-2 * bw / 3, hh / 3);
+            ctx.lineTo(bw / 3, -2 * hh / 3);
+          }
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (poiState.shape === 'lshape') {
+          const lg = getLShapeGeom(poiState.b, poiState.h);
+          const ts = lg.t * scale;
+          // Shift bounding box so composite centroid (xc, yc) aligns with canvas (0, 0) = (sx, sy)
+          const ox = -lg.xc * scale;
+          const oy = lg.yc * scale;
+          ctx.beginPath();
+          ctx.moveTo(ox - bw / 2, oy - hh / 2);
+          ctx.lineTo(ox - bw / 2 + ts, oy - hh / 2);
+          ctx.lineTo(ox - bw / 2 + ts, oy + hh / 2 - ts);
+          ctx.lineTo(ox + bw / 2, oy + hh / 2 - ts);
+          ctx.lineTo(ox + bw / 2, oy + hh / 2);
+          ctx.lineTo(ox - bw / 2, oy + hh / 2);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+
+        // Centroid marker
+        ctx.beginPath();
+        ctx.arc(sx, sy, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = colors.danger;
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      drawPoiPlot(m);
+    }
+
+    function drawPoiPlot(metrics) {
+      const m = metrics || computePoiMetrics();
+      const curT = poiState.shape === 'rotrect' ? poiState.theta : 0;
+      const evalAt = (deg) => {
+        const r = (deg * Math.PI) / 180;
+        return 0.5 * (m.Iyc0 - m.Ixc0) * Math.sin(2 * r) + m.Ixcyc0 * Math.cos(2 * r);
+      };
+      const curVal = cleanZero(evalAt(curT));
+
+      const angleBadge = document.getElementById('poiAngleBadge');
+      const plotCaption = document.getElementById('poiPlotCaption');
+      const isSymmetricRect = poiState.shape === 'rect' || poiState.shape === 'rotrect';
+      const isSquare = isSymmetricRect && Math.abs(poiState.b - poiState.h) < 1e-6;
+
+      if (curVal === 0) {
+        angleBadge.className = 'badge badge-success';
+        angleBadge.innerHTML = isSquare
+          ? `&theta; = ${curT}&deg; &rarr; I<sub>xcyc</sub> = 0 (Square)`
+          : `&theta; = ${curT}&deg; &rarr; Principal Axis (I<sub>xcyc</sub> = 0)`;
+      } else {
+        angleBadge.className = 'badge badge-amber';
+        angleBadge.innerHTML = `&theta; = ${curT}&deg; &rarr; Not Principal (I<sub>xcyc</sub> &ne; 0)`;
+      }
+
+      if (isSymmetricRect) {
+        plotCaption.innerHTML =
+          `For a rectangle rotated CCW by &theta;: <span class="math">I<sub>xcyc</sub>(&theta;) = &frac12;(I<sub>yc,0</sub> &minus; I<sub>xc,0</sub>) sin(2&theta;)</span>. ` +
+          `Notice it equals <strong>0</strong> at &theta; = 0&deg; and 90&deg; (the principal axes).`;
+      } else {
+        plotCaption.innerHTML =
+          `For this asymmetric shape rotated CCW by &theta;: <span class="math">I<sub>xcyc</sub>(&theta;) = &frac12;(I<sub>yc,0</sub> &minus; I<sub>xc,0</sub>) sin(2&theta;) + I<sub>xcyc,0</sub> cos(2&theta;)</span>. ` +
+          `At &theta; = 0&deg;, I<sub>xcyc</sub> is non-zero; principal axes occur where the curve crosses <strong>0</strong>.`;
+      }
+
+      const sized = resizeCanvas('poiPlotCanvas');
+      if (!sized) return;
+      const { ctx, W, H } = sized;
+      const colors = getThemeColors();
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = colors.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      const amp = Math.max(Math.hypot(0.5 * (m.Iyc0 - m.Ixc0), m.Ixcyc0), 1);
+      const midY = H / 2;
+
+      ctx.strokeStyle = colors.axis;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(28, midY); ctx.lineTo(W - 14, midY); ctx.stroke();
+
+      ctx.fillStyle = colors.muted;
+      ctx.font = '11px monospace';
+      ctx.fillText('+', 10, 20);
+      ctx.fillText('0', 10, midY + 4);
+      ctx.fillText('−', 10, H - 14);
+
+      ctx.strokeStyle = colors.primary;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let t = 0; t <= 90; t++) {
+        const val = evalAt(t);
+        const px = 28 + (t / 90) * (W - 42);
+        const py = midY - (val / amp) * (H * 0.36);
+        if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      const cx = 28 + (curT / 90) * (W - 42);
+      const cy = midY - (curVal / amp) * (H * 0.36);
+      ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.fillStyle = colors.danger; ctx.fill();
+
+      ctx.fillStyle = colors.muted;
+      ctx.font = '11px monospace';
+      ctx.fillText('0°', 22, H - 6);
+      ctx.fillText('45°', W / 2 - 4, H - 6);
+      ctx.fillText('90°', W - 28, H - 6);
+    }
+
+    attachCanvasDrag('poiCanvas', { minX: -140, maxX: 140, minY: -110, maxY: 110 }, (x, y) => {
+      poiState.x = x;
+      poiState.y = y;
+      document.getElementById('poiSliderX').value = x;
+      document.getElementById('poiSliderY').value = y;
+      drawPoi();
+    });
+
+    /* ============================================================
+       TAB 4: INTERACTIVE STUDENT ASSIGNMENTS
+       ============================================================ */
+    let assignmentSeed = 0;
+    let problems = [];
+    const results = {};
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function buildProblems() {
+      // 1. Shifted Rectangle (PAT)
+      const b1 = assignmentSeed ? randInt(4, 9) * 10 : 60;
+      const h1 = assignmentSeed ? randInt(3, 6) * 10 : 40;
+      const d1 = assignmentSeed ? randInt(3, 7) * 10 : 50;
+      const A1 = b1 * h1, Ixc1 = (b1 * Math.pow(h1, 3)) / 12, ans1 = Ixc1 + A1 * d1 * d1;
+
+      // 2. Circular Disk Offset (PAT)
+      const R2 = assignmentSeed ? randInt(2, 5) * 10 : 30;
+      const A2 = Math.PI * R2 * R2, Iyc2 = (Math.PI * Math.pow(R2, 4)) / 4, ans2 = Iyc2 + A2 * R2 * R2;
+
+      // 3. Rectangle in Q2 (POI)
+      const b3 = assignmentSeed ? randInt(3, 7) * 10 : 40;
+      const h3 = assignmentSeed ? randInt(2, 5) * 10 : 30;
+      const x3 = -(assignmentSeed ? randInt(3, 6) * 10 : 50);
+      const y3 = assignmentSeed ? randInt(2, 5) * 10 : 40;
+      const ans3 = b3 * h3 * x3 * y3;
+
+      // 4. Right Triangle at Origin (POI)
+      const b4 = assignmentSeed ? randInt(3, 6) * 10 : 60;
+      const h4 = assignmentSeed ? randInt(3, 6) * 10 : 30;
+      const A4 = 0.5 * b4 * h4, xc4 = b4 / 3, yc4 = h4 / 3;
+      const Ixyc4 = -(b4 * b4 * h4 * h4) / 72;
+      const ans4 = Ixyc4 + A4 * xc4 * yc4;
+
+      // 5. L-Shape Composite (PAT Ix about bottom x-axis)
+      const bw5 = assignmentSeed ? randInt(6, 10) * 10 : 80;
+      const t5 = 20;
+      const hh5 = assignmentSeed ? randInt(6, 9) * 10 : 60;
+      // Part 1: bottom flange bw5 x t5, centroid at y1 = t5/2
+      const A5a = bw5 * t5, y5a = t5 / 2;
+      const Ix5a = (bw5 * Math.pow(t5, 3)) / 12 + A5a * y5a * y5a;
+      // Part 2: vertical web t5 x (hh5 - t5), centroid at y2 = t5 + (hh5-t5)/2
+      const wH = hh5 - t5;
+      const A5b = t5 * wH, y5b = t5 + wH / 2;
+      const Ix5b = (t5 * Math.pow(wH, 3)) / 12 + A5b * y5b * y5b;
+      const ans5 = Ix5a + Ix5b;
+
+      problems = [
+        {
+          id: 1,
+          tag: 'Easy • PAT',
+          badgeClass: 'badge-primary',
+          title: 'Shifted Rectangle',
+          prompt: `A rectangle of width b = ${b1} mm and height h = ${h1} mm has its centroid located at d<sub>y</sub> = ${d1} mm above the x-axis. Find its moment of inertia <strong>I<sub>x</sub></strong> (in mm<sup>4</sup>) about the x-axis.`,
+          type: 'numeric',
+          answer: ans1,
+          unit: 'mm⁴',
+          hint: `Use I_x = I_xc + A·d_y², where I_xc = bh³/12 and A = b·h.`,
+          solution: `A = ${b1} × ${h1} = ${fmtNum(A1)} mm²\nI_xc = (${b1} × ${h1}³) / 12 = ${fmtNum(Ixc1)} mm⁴\nA·d_y² = ${fmtNum(A1)} × ${d1}² = ${fmtNum(A1 * d1 * d1)} mm⁴\nI_x = ${fmtNum(Ixc1)} + ${fmtNum(A1 * d1 * d1)} = ${fmtNum(ans1)} mm⁴`,
+          svg: `<svg viewBox="0 0 220 140" width="210" height="130">
+            <line x1="15" y1="115" x2="205" y2="115" stroke="#4f46e5" stroke-width="2"/>
+            <text x="195" y="109" font-size="11" fill="#4f46e5" font-weight="bold">x</text>
+            <rect x="65" y="25" width="90" height="48" fill="rgba(79,70,229,0.16)" stroke="#4f46e5" stroke-width="2"/>
+            <circle cx="110" cy="49" r="3.5" fill="#e11d48"/>
+            <line x1="110" y1="49" x2="110" y2="115" stroke="#0d9488" stroke-width="1.6" stroke-dasharray="4 3"/>
+            <text x="116" y="88" font-size="10" fill="#0d9488" font-weight="bold">d=${d1}</text>
+            <text x="92" y="19" font-size="10" class="svg-label">b=${b1}</text>
+            <text x="160" y="53" font-size="10" class="svg-label">h=${h1}</text>
+          </svg>`
+        },
+        {
+          id: 2,
+          tag: 'Easy • PAT',
+          badgeClass: 'badge-primary',
+          title: 'Tangent Circular Disk',
+          prompt: `A solid circular disk of radius R = ${R2} mm is tangent to the y-axis (so its centroid is at d<sub>x</sub> = ${R2} mm). Find <strong>I<sub>y</sub></strong> (in mm<sup>4</sup>) about the y-axis.`,
+          type: 'numeric',
+          answer: ans2,
+          unit: 'mm⁴',
+          hint: `For a circle, I_yc = πR⁴/4 and A = πR². Since it is tangent, d_x = R.`,
+          solution: `A = π × ${R2}² = ${fmtNum(A2, 1)} mm²\nI_yc = π × ${R2}⁴ / 4 = ${fmtNum(Iyc2, 1)} mm⁴\nI_y = I_yc + A·R² = (5/4)πR⁴ = ${fmtNum(ans2, 1)} mm⁴`,
+          svg: `<svg viewBox="0 0 220 140" width="210" height="130">
+            <line x1="65" y1="12" x2="65" y2="128" stroke="#0d9488" stroke-width="2"/>
+            <text x="53" y="20" font-size="11" fill="#0d9488" font-weight="bold">y</text>
+            <circle cx="113" cy="70" r="48" fill="rgba(13,148,136,0.16)" stroke="#0d9488" stroke-width="2"/>
+            <circle cx="113" cy="70" r="3.5" fill="#e11d48"/>
+            <line x1="65" y1="70" x2="113" y2="70" stroke="#4f46e5" stroke-width="1.6"/>
+            <text x="74" y="64" font-size="10" fill="#4f46e5" font-weight="bold">R=${R2}</text>
+          </svg>`
+        },
+        {
+          id: 3,
+          tag: 'Medium • POI',
+          badgeClass: 'badge-danger',
+          title: 'Rectangle in Quadrant II',
+          prompt: `A rectangle (b = ${b3} mm, h = ${h3} mm) lies in <strong>Quadrant II</strong> with its centroid at x&#772; = ${x3} mm, y&#772; = +${y3} mm. Calculate the product of inertia <strong>I<sub>xy</sub></strong> (include sign!).`,
+          type: 'numeric',
+          answer: ans3,
+          unit: 'mm⁴',
+          hint: `A rectangle is symmetric about its centroidal axes, so I_xcyc = 0. Watch the negative sign of x̄!`,
+          solution: `I_xcyc = 0 (symmetric)\nA = ${b3} × ${h3} = ${fmtNum(b3 * h3)} mm²\nI_xy = 0 + (${fmtNum(b3 * h3)}) × (${x3}) × (${y3}) = ${fmtNum(ans3)} mm⁴`,
+          svg: `<svg viewBox="0 0 220 140" width="210" height="130">
+            <rect x="10" y="10" width="110" height="90" fill="rgba(225,29,72,0.10)"/>
+            <line x1="10" y1="100" x2="210" y2="100" stroke="#475569" stroke-width="1.6"/>
+            <line x1="120" y1="10" x2="120" y2="130" stroke="#475569" stroke-width="1.6"/>
+            <rect x="35" y="28" width="52" height="36" fill="rgba(79,70,229,0.16)" stroke="#4f46e5" stroke-width="2"/>
+            <circle cx="61" cy="46" r="3.5" fill="#e11d48"/>
+            <text x="20" y="22" font-size="9" fill="#e11d48" font-weight="bold">Q2 (-xy)</text>
+            <text x="32" y="80" font-size="9" class="svg-label">(${x3}, ${y3})</text>
+          </svg>`
+        },
+        {
+          id: 4,
+          tag: 'Medium • POI',
+          badgeClass: 'badge-amber',
+          title: 'Right Triangle at Origin',
+          prompt: `A right triangle (b = ${b4} mm, h = ${h4} mm) sits in Q1 with its right angle at the origin (0,0). Given I<sub>xcyc</sub> = &minus;b<sup>2</sup>h<sup>2</sup>/72, find <strong>I<sub>xy</sub></strong> about the x-y axes.`,
+          type: 'numeric',
+          answer: ans4,
+          unit: 'mm⁴',
+          hint: `Centroid is at x̄ = b/3, ȳ = h/3. Compute I_xy = (-b²h²/72) + (bh/2)(b/3)(h/3).`,
+          solution: `A = ${fmtNum(A4)} mm², x̄ = ${fmtNum(xc4, 1)}, ȳ = ${fmtNum(yc4, 1)}\nI_xcyc = -(${b4}² × ${h4}²)/72 = ${fmtNum(Ixyc4)} mm⁴\nA·x̄·ȳ = ${fmtNum(A4 * xc4 * yc4)} mm⁴\nI_xy = ${fmtNum(ans4)} mm⁴ (= +b²h²/24)`,
+          svg: `<svg viewBox="0 0 220 140" width="210" height="130">
+            <line x1="25" y1="110" x2="205" y2="110" stroke="#475569" stroke-width="1.6"/>
+            <line x1="45" y1="15" x2="45" y2="130" stroke="#475569" stroke-width="1.6"/>
+            <polygon points="45,110 165,110 45,38" fill="rgba(13,148,136,0.16)" stroke="#0d9488" stroke-width="2"/>
+            <circle cx="85" cy="86" r="3.5" fill="#e11d48"/>
+            <text x="95" y="126" font-size="10" class="svg-label">b=${b4}</text>
+            <text x="12" y="75" font-size="10" class="svg-label">h=${h4}</text>
+          </svg>`
+        },
+        {
+          id: 5,
+          tag: 'Hard • Composite PAT',
+          badgeClass: 'badge-danger',
+          title: 'Asymmetric L-Shape Section',
+          prompt: `An L-shape has bottom flange width ${bw5} mm &times; thickness ${t5} mm, and a vertical web of thickness ${t5} mm rising to a total height of ${hh5} mm. Find total <strong>I<sub>x</sub></strong> about the <em>bottom x-axis</em>.`,
+          type: 'numeric',
+          answer: ans5,
+          unit: 'mm⁴',
+          hint: `Split into 2 rectangles: (1) ${bw5}×${t5} with y₁=${y5a} mm, and (2) ${t5}×${wH} with y₂=${y5b} mm. Add their I_x about the bottom axis.`,
+          solution: `Part 1 (flange): I_x1 = ${bw5}·${t5}³/12 + (${A5a})(${y5a}²) = ${fmtNum(Ix5a)} mm⁴\nPart 2 (web): I_x2 = ${t5}·${wH}³/12 + (${A5b})(${y5b}²) = ${fmtNum(Ix5b)} mm⁴\nTotal I_x = ${fmtNum(ans5)} mm⁴`,
+          svg: `<svg viewBox="0 0 220 140" width="210" height="130">
+            <line x1="20" y1="115" x2="205" y2="115" stroke="#4f46e5" stroke-width="2"/>
+            <path d="M 55 115 L 165 115 L 165 92 L 82 92 L 82 32 L 55 32 Z" fill="rgba(79,70,229,0.16)" stroke="#4f46e5" stroke-width="2"/>
+            <text x="95" y="130" font-size="10" class="svg-label">${bw5} mm</text>
+            <text x="16" y="75" font-size="10" class="svg-label">H=${hh5}</text>
+            <text x="170" y="106" font-size="9" class="svg-label">t=${t5}</text>
+          </svg>`
+        },
+        {
+          id: 6,
+          tag: 'Conceptual • MCQ',
+          badgeClass: 'badge-secondary',
+          title: 'Symmetry & Minimum Inertia',
+          prompt: `Which statement is <strong>ALWAYS true</strong> regarding Moment of Inertia and Product of Inertia?`,
+          type: 'mcq',
+          options: [
+            'The moment of inertia is minimum about a centroidal axis, and I_xy = 0 if either centroidal axis is an axis of symmetry.',
+            'The product of inertia I_xy is always positive, just like I_x and I_y.',
+            'You can use the Parallel-Axis Theorem to transfer directly between any two non-centroidal parallel axes.',
+            'Moving a shape farther from the x-axis decreases I_x.'
+          ],
+          correctIndex: 0,
+          hint: `Think about the A·d² term (always ≥ 0) and the positive/negative quadrant cancellation for symmetric shapes.`,
+          solution: `Because I = I_c + A·d² and A·d² ≥ 0, I is always minimum about the centroidal axis. By symmetry, +xy and −xy contributions cancel so I_xy = 0.`,
+          svg: `<svg viewBox="0 0 220 120" width="210" height="110">
+            <rect x="65" y="20" width="90" height="80" rx="6" fill="rgba(13,148,136,0.14)" stroke="#0d9488" stroke-width="2"/>
+            <line x1="110" y1="8" x2="110" y2="112" stroke="#0d9488" stroke-dasharray="4 3" stroke-width="1.6"/>
+            <line x1="40" y1="60" x2="180" y2="60" stroke="#4f46e5" stroke-dasharray="4 3" stroke-width="1.6"/>
+            <circle cx="110" cy="60" r="4" fill="#e11d48"/>
+            <text x="80" y="108" font-size="9" fill="#0d9488" font-weight="bold">Symmetry → Ixy=0</text>
+          </svg>`
+        }
+      ];
+    }
+
+    function renderAssignments() {
+      const container = document.getElementById('assignmentsContainer');
+      container.innerHTML = problems.map(p => {
+        const res = results[p.id];
+        const statusCls = res ? (res.correct ? 'status-correct' : 'status-wrong') : '';
+        return `
+          <div class="card problem-card ${statusCls}" id="prob-card-${p.id}">
+            <div class="card-header">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="badge ${p.badgeClass}">Q${p.id} • ${p.tag}</span>
+                <h3 class="card-title">${p.title}</h3>
+              </div>
+              <span id="prob-badge-${p.id}">${res ? (res.correct ? '<span class="badge badge-success">✓ Correct</span>' : '<span class="badge badge-danger">✕ Try Again</span>') : ''}</span>
+            </div>
+            <div class="problem-grid">
+              <div class="problem-svg-box">${p.svg}</div>
+              <div>
+                <p style="margin-top:0; font-size:0.94rem;">${p.prompt}</p>
+                ${p.type === 'numeric' ? `
+                  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:12px 0;">
+                    <input type="number" step="any" class="text-input" id="ans-${p.id}" placeholder="Enter value in ${p.unit}" />
+                    <span style="font-size:0.86rem; color:var(--text-light); font-weight:600;">${p.unit} (&plusmn;2% tolerance)</span>
+                  </div>
+                ` : `
+                  <div class="mcq-options">
+                    ${p.options.map((opt, idx) => `
+                      <label class="mcq-label">
+                        <input type="radio" name="mcq-${p.id}" value="${idx}" />
+                        <span>${opt}</span>
+                      </label>
+                    `).join('')}
+                  </div>
+                `}
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button class="btn btn-primary btn-sm" onclick="checkProblem(${p.id})">Check Answer</button>
+                  <button class="btn btn-sm" onclick="toggleEl('hint-${p.id}')">💡 Hint</button>
+                  <button class="btn btn-sm" onclick="toggleEl('sol-${p.id}')">Show Worked Solution</button>
+                </div>
+                <div id="fb-${p.id}"></div>
+                <div id="hint-${p.id}" class="hint-box" style="display:none;"><strong>Hint:</strong> ${p.hint}</div>
+                <div id="sol-${p.id}" class="solution-box" style="display:none;">${p.solution}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      updateProgress();
+    }
+
+    function toggleEl(id) {
+      const el = document.getElementById(id);
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function checkProblem(id) {
+      const p = problems.find(x => x.id === id);
+      const fb = document.getElementById('fb-' + id);
+      let isCorrect = false;
+      let userDisplay = '';
+
+      if (p.type === 'numeric') {
+        const val = parseFloat(document.getElementById('ans-' + id).value);
+        if (isNaN(val)) {
+          fb.innerHTML = `<div class="feedback-box wrong">Please enter a numeric value first.</div>`;
+          return;
+        }
+        userDisplay = `${val} ${p.unit}`;
+        const tol = Math.abs(p.answer) * 0.02;
+        isCorrect = Math.abs(val - p.answer) <= Math.max(tol, 1);
+      } else {
+        const sel = document.querySelector(`input[name="mcq-${id}"]:checked`);
+        if (!sel) {
+          fb.innerHTML = `<div class="feedback-box wrong">Please select an option first.</div>`;
+          return;
+        }
+        isCorrect = parseInt(sel.value, 10) === p.correctIndex;
+        userDisplay = `Option ${parseInt(sel.value, 10) + 1}`;
+      }
+
+      results[id] = { correct: isCorrect, userDisplay };
+      const card = document.getElementById('prob-card-' + id);
+      card.classList.remove('status-correct', 'status-wrong');
+      card.classList.add(isCorrect ? 'status-correct' : 'status-wrong');
+      document.getElementById('prob-badge-' + id).innerHTML = isCorrect
+        ? '<span class="badge badge-success">✓ Correct</span>'
+        : '<span class="badge badge-danger">✕ Try Again</span>';
+      fb.innerHTML = isCorrect
+        ? `<div class="feedback-box correct">✓ Great work! Your answer is correct.</div>`
+        : `<div class="feedback-box wrong">✕ Not quite. Double-check your formula or signs, or open the Hint.</div>`;
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const attempted = Object.keys(results).length;
+      const correct = Object.values(results).filter(r => r.correct).length;
+      const pct = Math.round((correct / problems.length) * 100);
+      document.getElementById('progressText').textContent =
+        `${attempted} / ${problems.length} Completed • Score: ${correct} / ${problems.length} (${pct}%)`;
+      document.getElementById('progressFill').style.width = `${(attempted / problems.length) * 100}%`;
+    }
+
+    function randomizeAssignments() {
+      assignmentSeed++;
+      Object.keys(results).forEach(k => delete results[k]);
+      buildProblems();
+      renderAssignments();
+      showToast('Generated new randomized numbers!');
+    }
+
+    function saveStudentInfo() {
+      safeStorageSet('inertialab_name', document.getElementById('studentName').value);
+      safeStorageSet('inertialab_id', document.getElementById('studentId').value);
+    }
+
+    function loadStudentInfo() {
+      document.getElementById('studentName').value = safeStorageGet('inertialab_name') || '';
+      document.getElementById('studentId').value = safeStorageGet('inertialab_id') || '';
+    }
+
+    function openReportModal() {
+      const name = document.getElementById('studentName').value.trim() || 'Anonymous Student';
+      const sid = document.getElementById('studentId').value.trim() || 'N/A';
+      const correct = Object.values(results).filter(r => r.correct).length;
+      const dateStr = new Date().toLocaleString();
+      const rows = problems.map(p => {
+        const r = results[p.id];
+        return `<tr>
+          <td><strong>Q${p.id}: ${escapeHtml(p.title)}</strong></td>
+          <td>${r ? escapeHtml(r.userDisplay) : 'Not attempted'}</td>
+          <td>${r ? (r.correct ? '<span class="badge badge-success">Correct</span>' : '<span class="badge badge-danger">Incorrect</span>') : '<span class="badge badge-amber">Pending</span>'}</td>
+        </tr>`;
+      }).join('');
+      document.getElementById('reportBody').innerHTML = `
+        <div class="formula-box" style="margin-bottom:14px;">
+          <strong>Student:</strong> ${escapeHtml(name)} &nbsp;|&nbsp; <strong>ID:</strong> ${escapeHtml(sid)}<br/>
+          <strong>Score:</strong> ${correct} / ${problems.length} (${Math.round((correct / problems.length) * 100)}%)<br/>
+          <strong>Date:</strong> ${escapeHtml(dateStr)}
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Problem</th><th>Your Answer</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>
+        </div>
+      `;
+      document.body.classList.add('report-modal-open');
+      document.getElementById('reportModal').classList.add('open');
+    }
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    async function copyReportText() {
+      const name = document.getElementById('studentName').value.trim() || 'Anonymous Student';
+      const sid = document.getElementById('studentId').value.trim() || 'N/A';
+      const correct = Object.values(results).filter(r => r.correct).length;
+      const lines = [
+        `InertiaLab Assignment Report`,
+        `Student: ${name} | ID: ${sid}`,
+        `Score: ${correct}/${problems.length} (${Math.round((correct / problems.length) * 100)}%)`,
+        `Date: ${new Date().toLocaleString()}`,
+        `---`,
+        ...problems.map(p => {
+          const r = results[p.id];
+          return `Q${p.id} (${p.title}): ${r ? (r.correct ? 'CORRECT' : 'INCORRECT') : 'PENDING'} [${r ? r.userDisplay : '-'}]`;
+        })
+      ].join('\n');
+
+      let copied = false;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(lines);
+          copied = true;
+        } catch (_) {
+          copied = fallbackCopyText(lines);
+        }
+      } else {
+        copied = fallbackCopyText(lines);
+      }
+      showToast(copied ? 'Report summary copied to clipboard!' : 'Could not copy automatically — please copy manually.');
+    }
+
+    /* ============================================================
+       INITIALIZATION
+       ============================================================ */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStudentInfo();
+      buildProblems();
+      renderAssignments();
+      drawPat();
+      drawPoi();
+    });
+  </script>
+</body>
+</html>
